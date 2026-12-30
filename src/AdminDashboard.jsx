@@ -107,6 +107,37 @@ function AdminDashboard() {
     }
   };
 
+  // Open WhatsApp with a ready-to-send confirmation message
+  const handleWhatsAppConfirmation = (booking) => {
+    const phone = String(booking.phone || "").replace(/\D/g, "");
+
+    if (!phone) {
+      alert("Customer phone number is not available.");
+      return;
+    }
+
+    // Add India's country code when it is not already present.
+    const whatsappNumber =
+      phone.length === 10 ? `91${phone}` : phone;
+
+    const message = `Hello ${booking.name || "Customer"}!
+
+Your appointment at THE BLUSH ROOM has been CONFIRMED.
+
+Appointment Details:
+Service: ${booking.service || "Salon Service"}
+Date: ${booking.date || "As booked"}
+Time: ${booking.time || "As booked"}
+
+Thank you for choosing THE BLUSH ROOM.
+We look forward to welcoming you!`;
+
+    const whatsappUrl =
+      `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
+
+    window.open(whatsappUrl, "_blank", "noopener,noreferrer");
+  };
+
   const handleLogout = () => {
     sessionStorage.removeItem("adminToken");
     sessionStorage.removeItem("adminInfo");
@@ -307,6 +338,18 @@ function AdminDashboard() {
                             <option value="Confirmed">Confirmed</option>
                             <option value="Cancelled">Cancelled</option>
                           </select>
+
+                          {booking.status === "Confirmed" && (
+                            <button
+                              type="button"
+                              className="booking-whatsapp-btn"
+                              onClick={() =>
+                                handleWhatsAppConfirmation(booking)
+                              }
+                            >
+                              WhatsApp Confirmation
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -318,7 +361,6 @@ function AdminDashboard() {
         </section>
       </section>
 
-      {/* Booking Details Popup */}
       {selectedBooking && (
         <div
           className="booking-modal-overlay"
@@ -391,6 +433,18 @@ function AdminDashboard() {
                 </strong>
               </div>
             </div>
+
+            {selectedBooking.status === "Confirmed" && (
+              <button
+                type="button"
+                className="booking-whatsapp-btn"
+                onClick={() =>
+                  handleWhatsAppConfirmation(selectedBooking)
+                }
+              >
+                Send WhatsApp Confirmation
+              </button>
+            )}
 
             <button
               className="booking-modal-done"
