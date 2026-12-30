@@ -139,9 +139,12 @@ Service: ${booking.service || "Salon Service"}
 Date: ${booking.date || "As booked"}
 Time: ${booking.time || "As booked"}
 
-For any queries, please contact THE BLUSH ROOM.
+We sincerely apologize for the inconvenience.
 
-Thank you.`
+You can choose another date and time according to your convenience. Please let us know your preferred date and time, and we will be happy to assist you with a new appointment.
+
+Thank you for understanding.
+THE BLUSH ROOM`
       : `Hello ${booking.name || "Customer"}!
 
 Your appointment at THE BLUSH ROOM has been CONFIRMED.
@@ -319,7 +322,9 @@ We look forward to welcoming you!`;
           )}
 
           {loading ? (
-            <p className="dashboard-message">Loading bookings...</p>
+            <p className="dashboard-message">
+              Loading bookings...
+            </p>
           ) : filteredBookings.length === 0 ? (
             <p className="dashboard-message">
               No matching appointments found.
