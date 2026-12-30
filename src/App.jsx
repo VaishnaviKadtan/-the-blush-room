@@ -1,4 +1,3 @@
-
 import { useMemo, useState, useEffect } from "react";
 import "./index.css";
 
@@ -6,7 +5,8 @@ import "./index.css";
 const SALON_PHONE = "919422587720";
 const phoneConfigured = /^\d{12}$/.test(SALON_PHONE);
 
-const API_URL = "http://localhost:5000";
+// PRODUCTION BACKEND URL
+const API_URL = "https://the-blush-room.onrender.com";
 
 const TIME_SLOTS = [
   "10:00 AM",
@@ -516,45 +516,48 @@ function App() {
                   </p>
                 )}
 
-                {form.date && !slotsLoading && !slotsError && slots.length > 0 && (
-                  <div className="available-slots">
-                    {TIME_SLOTS.map((time) => {
-                      const slot = slots.find(
-                        (item) => item.time === time
-                      );
+                {form.date &&
+                  !slotsLoading &&
+                  !slotsError &&
+                  slots.length > 0 && (
+                    <div className="available-slots">
+                      {TIME_SLOTS.map((time) => {
+                        const slot = slots.find(
+                          (item) => item.time === time
+                        );
 
-                      if (!slot) return null;
+                        if (!slot) return null;
 
-                      return (
-                        <button
-                          key={time}
-                          type="button"
-                          disabled={!slot.available}
-                          className={[
-                            "slot-button",
-                            form.time === time ? "selected" : "",
-                            !slot.available ? "full" : "",
-                          ].join(" ")}
-                          onClick={() => {
-                            setForm((previous) => ({
-                              ...previous,
-                              time,
-                            }));
-                            setError("");
-                          }}
-                        >
-                          <strong>{time}</strong>
+                        return (
+                          <button
+                            key={time}
+                            type="button"
+                            disabled={!slot.available}
+                            className={[
+                              "slot-button",
+                              form.time === time ? "selected" : "",
+                              !slot.available ? "full" : "",
+                            ].join(" ")}
+                            onClick={() => {
+                              setForm((previous) => ({
+                                ...previous,
+                                time,
+                              }));
+                              setError("");
+                            }}
+                          >
+                            <strong>{time}</strong>
 
-                          <span>
-                            {slot.available
-                              ? `${slot.remaining} slots available`
-                              : "Fully Booked"}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
+                            <span>
+                              {slot.available
+                                ? `${slot.remaining} slots available`
+                                : "Fully Booked"}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
 
                 <input
                   id="appointment-time"

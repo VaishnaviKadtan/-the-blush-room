@@ -29,7 +29,7 @@ function AdminDashboard() {
 
     try {
       const response = await fetch(
-        "http://localhost:5000/api/admin/bookings",
+        "https://the-blush-room.onrender.com/api/admin/bookings",
         {
           headers: {
             Authorization: `Bearer ${token}`,
@@ -65,7 +65,7 @@ function AdminDashboard() {
   const handleStatusChange = async (bookingId, status) => {
     try {
       const response = await fetch(
-        `http://localhost:5000/api/admin/bookings/${bookingId}/status`,
+        `https://the-blush-room.onrender.com/api/admin/bookings/${bookingId}/status`,
         {
           method: "PATCH",
           headers: {
