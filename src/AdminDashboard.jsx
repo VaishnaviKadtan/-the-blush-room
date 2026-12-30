@@ -14,9 +14,12 @@ function AdminDashboard() {
   const [selectedBooking, setSelectedBooking] = useState(null);
 
   const token = sessionStorage.getItem("adminToken");
+
   const adminInfo = JSON.parse(
     sessionStorage.getItem("adminInfo") || "{}"
   );
+
+  const API_URL = "https://the-blush-room.onrender.com";
 
   const fetchBookings = async () => {
     if (!token) {
@@ -29,7 +32,7 @@ function AdminDashboard() {
 
     try {
       const response = await fetch(
-        "https://the-blush-room.onrender.com/api/admin/bookings",
+        `${API_URL}/api/admin/bookings`,
         {
           headers: {
             Authorization: `Bearer ${token}`,
@@ -65,7 +68,7 @@ function AdminDashboard() {
   const handleStatusChange = async (bookingId, status) => {
     try {
       const response = await fetch(
-        `https://the-blush-room.onrender.com/api/admin/bookings/${bookingId}/status`,
+        `${API_URL}/api/admin/bookings/${bookingId}/status`,
         {
           method: "PATCH",
           headers: {
@@ -107,8 +110,8 @@ function AdminDashboard() {
     }
   };
 
-  // Open WhatsApp with a ready-to-send confirmation message
-  const handleWhatsAppConfirmation = (booking) => {
+  // WhatsApp confirmation and cancellation messages
+  const handleWhatsAppMessage = (booking) => {
     const phone = String(booking.phone || "").replace(/\D/g, "");
 
     if (!phone) {
@@ -116,11 +119,30 @@ function AdminDashboard() {
       return;
     }
 
-    // Add India's country code when it is not already present.
+    if (phone.length !== 10 && phone.length !== 12) {
+      alert("Please check the customer's phone number.");
+      return;
+    }
+
     const whatsappNumber =
       phone.length === 10 ? `91${phone}` : phone;
 
-    const message = `Hello ${booking.name || "Customer"}!
+    const isCancelled = booking.status === "Cancelled";
+
+    const message = isCancelled
+      ? `Hello ${booking.name || "Customer"}!
+
+We regret to inform you that your appointment at THE BLUSH ROOM has been CANCELLED.
+
+Appointment Details:
+Service: ${booking.service || "Salon Service"}
+Date: ${booking.date || "As booked"}
+Time: ${booking.time || "As booked"}
+
+For any queries, please contact THE BLUSH ROOM.
+
+Thank you.`
+      : `Hello ${booking.name || "Customer"}!
 
 Your appointment at THE BLUSH ROOM has been CONFIRMED.
 
@@ -172,6 +194,24 @@ We look forward to welcoming you!`;
   const cancelled = bookings.filter(
     (booking) => booking.status === "Cancelled"
   ).length;
+
+  const renderWhatsAppButton = (booking) => {
+    if (!["Confirmed", "Cancelled"].includes(booking.status)) {
+      return null;
+    }
+
+    return (
+      <button
+        type="button"
+        className="booking-whatsapp-btn"
+        onClick={() => handleWhatsAppMessage(booking)}
+      >
+        {booking.status === "Cancelled"
+          ? "WhatsApp Cancellation"
+          : "WhatsApp Confirmation"}
+      </button>
+    );
+  };
 
   return (
     <main className="admin-dashboard">
@@ -339,17 +379,7 @@ We look forward to welcoming you!`;
                             <option value="Cancelled">Cancelled</option>
                           </select>
 
-                          {booking.status === "Confirmed" && (
-                            <button
-                              type="button"
-                              className="booking-whatsapp-btn"
-                              onClick={() =>
-                                handleWhatsAppConfirmation(booking)
-                              }
-                            >
-                              WhatsApp Confirmation
-                            </button>
-                          )}
+                          {renderWhatsAppButton(booking)}
                         </div>
                       </td>
                     </tr>
@@ -434,17 +464,7 @@ We look forward to welcoming you!`;
               </div>
             </div>
 
-            {selectedBooking.status === "Confirmed" && (
-              <button
-                type="button"
-                className="booking-whatsapp-btn"
-                onClick={() =>
-                  handleWhatsAppConfirmation(selectedBooking)
-                }
-              >
-                Send WhatsApp Confirmation
-              </button>
-            )}
+            {renderWhatsAppButton(selectedBooking)}
 
             <button
               className="booking-modal-done"
