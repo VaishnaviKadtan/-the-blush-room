@@ -1,6 +1,10 @@
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
+
+const API_URL = (
+  import.meta.env.VITE_API_URL || "http://localhost:5000"
+).replace(/\/+$/, "");
 
 function AdminDashboard() {
   const navigate = useNavigate();
@@ -15,15 +19,50 @@ function AdminDashboard() {
 
   const token = sessionStorage.getItem("adminToken");
 
-  const adminInfo = JSON.parse(
-    sessionStorage.getItem("adminInfo") || "{}"
+  let adminInfo = {};
+
+  try {
+    adminInfo = JSON.parse(
+      sessionStorage.getItem("adminInfo") || "{}"
+    );
+  } catch {
+    adminInfo = {};
+  }
+
+  const salonName = adminInfo.salonName || "THE BLUSH ROOM";
+  const salonSlug = adminInfo.salonSlug || "the-blush-room";
+
+  const logout = useCallback(() => {
+    sessionStorage.removeItem("adminToken");
+    sessionStorage.removeItem("adminInfo");
+    navigate("/admin", { replace: true });
+  }, [navigate]);
+
+  const handleAuthError = useCallback(
+    (data) => {
+      if (data?.code === "SUBSCRIPTION_EXPIRED" ||
+          data?.code === "SUBSCRIPTION_REQUIRED") {
+        sessionStorage.removeItem("adminToken");
+        navigate(`/subscription/${salonSlug}`, {
+          replace: true,
+        });
+        return true;
+      }
+
+      if (data?.code === "INVALID_TOKEN" ||
+          data?.message === "Please login first.") {
+        logout();
+        return true;
+      }
+
+      return false;
+    },
+    [logout, navigate, salonSlug]
   );
 
-  const API_URL = "https://the-blush-room.onrender.com";
-
-  const fetchBookings = async () => {
+  const fetchBookings = useCallback(async () => {
     if (!token) {
-      navigate("/admin", { replace: true });
+      logout();
       return;
     }
 
@@ -42,12 +81,7 @@ function AdminDashboard() {
 
       const data = await response.json();
 
-      if (response.status === 401 || response.status === 403) {
-        sessionStorage.removeItem("adminToken");
-        sessionStorage.removeItem("adminInfo");
-        navigate("/admin", { replace: true });
-        return;
-      }
+      if (handleAuthError(data)) return;
 
       if (!response.ok) {
         throw new Error(data.message || "Unable to load bookings.");
@@ -59,11 +93,11 @@ function AdminDashboard() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [token, logout, handleAuthError]);
 
   useEffect(() => {
     fetchBookings();
-  }, []);
+  }, [fetchBookings]);
 
   const handleStatusChange = async (bookingId, status) => {
     try {
@@ -81,12 +115,7 @@ function AdminDashboard() {
 
       const data = await response.json();
 
-      if (response.status === 401 || response.status === 403) {
-        sessionStorage.removeItem("adminToken");
-        sessionStorage.removeItem("adminInfo");
-        navigate("/admin", { replace: true });
-        return;
-      }
+      if (handleAuthError(data)) return;
 
       if (!response.ok) {
         throw new Error(data.message || "Status update failed.");
@@ -110,7 +139,6 @@ function AdminDashboard() {
     }
   };
 
-  // WhatsApp confirmation and cancellation messages
   const handleWhatsAppMessage = (booking) => {
     const phone = String(booking.phone || "").replace(/\D/g, "");
 
@@ -132,7 +160,7 @@ function AdminDashboard() {
     const message = isCancelled
       ? `Hello ${booking.name || "Customer"}!
 
-We regret to inform you that your appointment at THE BLUSH ROOM has been CANCELLED.
+We regret to inform you that your appointment at ${salonName} has been CANCELLED.
 
 Appointment Details:
 Service: ${booking.service || "Salon Service"}
@@ -144,29 +172,23 @@ We sincerely apologize for the inconvenience.
 You can choose another date and time according to your convenience. Please let us know your preferred date and time, and we will be happy to assist you with a new appointment.
 
 Thank you for understanding.
-THE BLUSH ROOM`
+${salonName}`
       : `Hello ${booking.name || "Customer"}!
 
-Your appointment at THE BLUSH ROOM has been CONFIRMED.
+Your appointment at ${salonName} has been CONFIRMED.
 
 Appointment Details:
 Service: ${booking.service || "Salon Service"}
 Date: ${booking.date || "As booked"}
 Time: ${booking.time || "As booked"}
 
-Thank you for choosing THE BLUSH ROOM.
+Thank you for choosing ${salonName}.
 We look forward to welcoming you!`;
 
     const whatsappUrl =
       `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
 
     window.open(whatsappUrl, "_blank", "noopener,noreferrer");
-  };
-
-  const handleLogout = () => {
-    sessionStorage.removeItem("adminToken");
-    sessionStorage.removeItem("adminInfo");
-    navigate("/admin", { replace: true });
   };
 
   const filteredBookings = bookings.filter((booking) => {
@@ -220,15 +242,13 @@ We look forward to welcoming you!`;
     <main className="admin-dashboard">
       <header className="dashboard-header">
         <div>
-          <p className="dashboard-brand">THE BLUSH ROOM</p>
+          <p className="dashboard-brand">{salonName}</p>
           <h1>Admin Dashboard</h1>
           <p>Welcome, {adminInfo.name || "Salon Admin"}</p>
+          <small>Role: {adminInfo.role || "owner"}</small>
         </div>
 
-        <button
-          className="dashboard-logout"
-          onClick={handleLogout}
-        >
+        <button className="dashboard-logout" onClick={logout}>
           Logout
         </button>
       </header>
@@ -322,9 +342,7 @@ We look forward to welcoming you!`;
           )}
 
           {loading ? (
-            <p className="dashboard-message">
-              Loading bookings...
-            </p>
+            <p className="dashboard-message">Loading bookings...</p>
           ) : filteredBookings.length === 0 ? (
             <p className="dashboard-message">
               No matching appointments found.
@@ -408,14 +426,12 @@ We look forward to welcoming you!`;
             <button
               className="booking-modal-close"
               onClick={() => setSelectedBooking(null)}
+              aria-label="Close details"
             >
-              ×
+              &times;
             </button>
 
-            <p className="booking-modal-brand">
-              THE BLUSH ROOM
-            </p>
-
+            <p className="booking-modal-brand">{salonName}</p>
             <h2>Appointment Details</h2>
 
             <p className="booking-modal-subtitle">

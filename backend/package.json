@@ -4,7 +4,8 @@
   "version": "1.0.0",
   "type": "commonjs",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "migrate:multi-salon": "node scripts/migrateToMultiSalon.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

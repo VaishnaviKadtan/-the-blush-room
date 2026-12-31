@@ -8,6 +8,7 @@ const adminSchema = new mongoose.Schema(
       required: true,
       trim: true,
     },
+
     email: {
       type: String,
       required: true,
@@ -15,9 +16,27 @@ const adminSchema = new mongoose.Schema(
       lowercase: true,
       trim: true,
     },
+
     password: {
       type: String,
       required: true,
+    },
+
+    role: {
+      type: String,
+      enum: ["superadmin", "owner", "manager", "staff", "admin"],
+      default: "admin",
+    },
+
+    salonId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Salon",
+      default: null,
+    },
+
+    isActive: {
+      type: Boolean,
+      default: true,
     },
   },
   { timestamps: true }

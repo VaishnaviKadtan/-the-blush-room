@@ -1,6 +1,9 @@
-
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+
+const API_URL = (
+  import.meta.env.VITE_API_URL || "http://localhost:5000"
+).replace(/\/+$/, "");
 
 function AdminLogin() {
   const navigate = useNavigate();
@@ -12,124 +15,85 @@ function AdminLogin() {
 
   const handleLogin = async (e) => {
     e.preventDefault();
-
     setError("");
     setLoading(true);
 
     try {
-      const response = await fetch(
-        "https://the-blush-room.onrender.com/api/admin/login",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            email: email.trim().toLowerCase(),
-            password: password,
-          }),
-        }
-      );
+      const response = await fetch(`${API_URL}/api/admin/login`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          email: email.trim(),
+          password,
+        }),
+      });
 
       const data = await response.json();
 
-      console.log("Login API Status:", response.status);
-      console.log("Login API Response:", {
-        success: data.success,
-        message: data.message,
-      });
+      if (!response.ok) {
+        if (
+          data.code === "SUBSCRIPTION_EXPIRED" ||
+          data.code === "SUBSCRIPTION_REQUIRED"
+        ) {
+          navigate(
+            `/subscription/${data.salonSlug || "the-blush-room"}`
+          );
+          return;
+        }
 
-      if (!response.ok || !data.success) {
-        throw new Error(
-          data.message || "Invalid email or password."
-        );
+        throw new Error(data.message || "Login failed.");
+      }
+
+      if (!data.token) {
+        throw new Error("Login token was not received.");
       }
 
       sessionStorage.setItem("adminToken", data.token);
-
       sessionStorage.setItem(
         "adminInfo",
         JSON.stringify(data.admin)
       );
 
-      console.log("Admin login successful!");
-
-      navigate("/admin/dashboard", { replace: true });
-
+      navigate("/admin/dashboard");
     } catch (err) {
-      console.error("Login Error:", err);
-
-      setError(
-        err.message || "Unable to connect to the server."
-      );
-
+      setError(err.message || "Something went wrong.");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <main className="admin-login-page">
-      <div className="admin-login-card">
+    <div className="admin-login-container">
+      <form onSubmit={handleLogin} className="admin-login-form">
+        <h2>Admin Login</h2>
 
-        <p className="admin-login-brand">
-          THE BLUSH ROOM
-        </p>
+        {error && <p className="error-message">{error}</p>}
 
-        <h1>Welcome Back</h1>
+        <label>Email</label>
+        <input
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="Enter your email"
+          required
+        />
 
-        <p className="admin-login-subtitle">
-          Sign in to manage your salon
-        </p>
+        <label>Password</label>
+        <input
+          type="password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          placeholder="Enter your password"
+          required
+        />
 
-        <form onSubmit={handleLogin}>
-
-          <label htmlFor="admin-email">
-            Email Address
-          </label>
-
-          <input
-            id="admin-email"
-            type="email"
-            placeholder="Enter admin email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            autoComplete="username"
-            required
-          />
-
-          <label htmlFor="admin-password">
-            Password
-          </label>
-
-          <input
-            id="admin-password"
-            type="password"
-            placeholder="Enter password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoComplete="current-password"
-            required
-          />
-
-          {error && (
-            <p className="admin-login-error">
-              {error}
-            </p>
-          )}
-
-          <button type="submit" disabled={loading}>
-            {loading ? "Signing in..." : "LOGIN"}
-          </button>
-
-        </form>
-
-        <p className="admin-login-footer">
-          Your Beauty, Your Signature.
-        </p>
-
-      </div>
-    </main>
+        <button type="submit" disabled={loading}>
+          {loading ? "Logging in..." : "Login"}
+        </button>
+      </form>
+    </div>
   );
 }
 

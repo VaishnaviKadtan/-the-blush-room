@@ -1,12 +1,18 @@
-import { useMemo, useState, useEffect } from "react";
+import {
+  useMemo,
+  useState,
+  useEffect,
+  useCallback,
+} from "react";
+import { useParams } from "react-router-dom";
 import "./index.css";
 
-// SALON CONTACT SETTINGS
-const SALON_PHONE = "919422587720";
-const phoneConfigured = /^\d{12}$/.test(SALON_PHONE);
+const API_URL = (
+  import.meta.env.VITE_API_URL || "http://localhost:5000"
+).replace(/\/+$/, "");
 
-// PRODUCTION BACKEND URL
-const API_URL = "https://the-blush-room.onrender.com";
+const DEFAULT_SLUG = "the-blush-room";
+const DEFAULT_PHONE = "919422587720";
 
 const TIME_SLOTS = [
   "10:00 AM",
@@ -16,62 +22,38 @@ const TIME_SLOTS = [
   "06:00 PM",
 ];
 
-const services = [
-  {
-    name: "Bridal Makeup",
-    category: "Makeup",
-    description: "A beautiful look for your special day.",
-  },
-  {
-    name: "Party Makeup",
-    category: "Makeup",
-    description: "Get ready for every special occasion.",
-  },
-  {
-    name: "Hair Styling",
-    category: "Hair",
-    description: "Styles that express your personality.",
-  },
-  {
-    name: "Haircut",
-    category: "Hair",
-    description: "A fresh cut for a fresh look.",
-  },
-  {
-    name: "Hair Coloring",
-    category: "Hair",
-    description: "Explore a new hair colour.",
-  },
-  {
-    name: "Hair Spa",
-    category: "Hair",
-    description: "A relaxing hair care experience.",
-  },
-  {
-    name: "Nail Art",
-    category: "Nails",
-    description: "Creative details for your nails.",
-  },
-  {
-    name: "Facial",
-    category: "Skin",
-    description: "Enjoy a refreshing skincare session.",
-  },
-  {
-    name: "Skincare",
-    category: "Skin",
-    description: "Personalized care for your skin.",
-  },
+const defaultServices = [
+  { name: "Bridal Makeup", category: "Makeup", description: "A beautiful look for your special day." },
+  { name: "Party Makeup", category: "Makeup", description: "Get ready for every special occasion." },
+  { name: "Hair Styling", category: "Hair", description: "Styles that express your personality." },
+  { name: "Haircut", category: "Hair", description: "A fresh cut for a fresh look." },
+  { name: "Hair Coloring", category: "Hair", description: "Explore a new hair colour." },
+  { name: "Hair Spa", category: "Hair", description: "A relaxing hair care experience." },
+  { name: "Nail Art", category: "Nails", description: "Creative details for your nails." },
+  { name: "Facial", category: "Skin", description: "Enjoy a refreshing skincare session." },
+  { name: "Skincare", category: "Skin", description: "Personalized care for your skin." },
 ];
 
+function redirectToSubscription(salonSlug) {
+  window.location.replace(
+    `/subscription/${encodeURIComponent(salonSlug)}`
+  );
+}
+
 function App() {
+  const { slug } = useParams();
+  const salonSlug = slug || DEFAULT_SLUG;
+
+  const [salon, setSalon] = useState(null);
+  const [profileLoading, setProfileLoading] = useState(true);
+  const [salonError, setSalonError] = useState("");
+
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  // SLOT AVAILABILITY STATES
   const [slots, setSlots] = useState([]);
   const [slotsLoading, setSlotsLoading] = useState(false);
   const [slotsError, setSlotsError] = useState("");
@@ -85,9 +67,69 @@ function App() {
     message: "",
   });
 
+  const salonName = salon?.name || "Beauty Salon";
+
+  const salonPhone =
+    salon?.phone?.replace(/\D/g, "") ||
+    (salonSlug === DEFAULT_SLUG ? DEFAULT_PHONE : "");
+
+  const salonAddress = salon?.address || "";
+
+  // FETCH SALON PROFILE
+  useEffect(() => {
+    let cancelled = false;
+
+    const fetchSalon = async () => {
+      setProfileLoading(true);
+      setSalonError("");
+      setSalon(null);
+      setSlots([]);
+      setSlotsError("");
+
+      try {
+        const response = await fetch(
+          `${API_URL}/api/salons/${encodeURIComponent(salonSlug)}`
+        );
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+          if (data.code === "SUBSCRIPTION_REQUIRED") {
+            redirectToSubscription(salonSlug);
+            return;
+          }
+
+          throw new Error(
+            data.message || "Unable to find this salon."
+          );
+        }
+
+        if (!cancelled) {
+          setSalon(data.salon);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setSalonError(
+            err.message || "Unable to load salon information."
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setProfileLoading(false);
+        }
+      }
+    };
+
+    fetchSalon();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [salonSlug]);
+
   // FILTER SERVICES
   const filteredServices = useMemo(() => {
-    return services.filter((service) => {
+    return defaultServices.filter((service) => {
       const matchesSearch = service.name
         .toLowerCase()
         .includes(search.toLowerCase());
@@ -100,66 +142,72 @@ function App() {
   }, [search, category]);
 
   // FETCH AVAILABLE SLOTS
-  const fetchAvailableSlots = async (selectedDate) => {
-    if (!selectedDate) {
-      setSlots([]);
-      return;
-    }
-
-    try {
-      setSlotsLoading(true);
-      setSlotsError("");
-
-      const response = await fetch(
-        `${API_URL}/api/bookings/availability?date=${encodeURIComponent(
-          selectedDate
-        )}`
-      );
-
-      const data = await response.json();
-
-      if (!response.ok || !data.success) {
-        throw new Error(
-          data.message || "Unable to load available slots."
-        );
+  const fetchAvailableSlots = useCallback(
+    async (selectedDate) => {
+      if (!selectedDate || !salon) {
+        setSlots([]);
+        return;
       }
 
-      setSlots(data.slots || []);
+      try {
+        setSlotsLoading(true);
+        setSlotsError("");
 
-      // Reset selected time if it has become full
-      setForm((previous) => {
-        const selectedSlot = (data.slots || []).find(
-          (slot) => slot.time === previous.time
+        const response = await fetch(
+          `${API_URL}/api/salons/${encodeURIComponent(
+            salonSlug
+          )}/bookings/availability?date=${encodeURIComponent(
+            selectedDate
+          )}`
         );
 
-        if (selectedSlot && !selectedSlot.available) {
-          return {
-            ...previous,
-            time: "",
-          };
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+          if (data.code === "SUBSCRIPTION_REQUIRED") {
+            redirectToSubscription(salonSlug);
+            return;
+          }
+
+          throw new Error(
+            data.message || "Unable to load available slots."
+          );
         }
 
-        return previous;
-      });
-    } catch (err) {
-      setSlots([]);
-      setSlotsError(
-        err.message || "Unable to load available slots."
-      );
-    } finally {
-      setSlotsLoading(false);
-    }
-  };
+        setSlots(data.slots || []);
 
-  // FETCH SLOTS WHEN DATE CHANGES
+        setForm((previous) => {
+          const selectedSlot = (data.slots || []).find(
+            (slot) => slot.time === previous.time
+          );
+
+          if (selectedSlot && !selectedSlot.available) {
+            return { ...previous, time: "" };
+          }
+
+          return previous;
+        });
+      } catch (err) {
+        setSlots([]);
+        setSlotsError(
+          err.message || "Unable to load available slots."
+        );
+      } finally {
+        setSlotsLoading(false);
+      }
+    },
+    [salon, salonSlug]
+  );
+
+  // FETCH SLOTS WHEN DATE OR SALON CHANGES
   useEffect(() => {
-    if (form.date) {
+    if (form.date && salon) {
       fetchAvailableSlots(form.date);
     } else {
       setSlots([]);
       setSlotsError("");
     }
-  }, [form.date]);
+  }, [form.date, salon, fetchAvailableSlots]);
 
   // UPDATE FORM
   const updateForm = (event) => {
@@ -174,10 +222,15 @@ function App() {
     setError("");
   };
 
-  // SAVE BOOKING TO MONGODB
+  // SAVE BOOKING
   const handleBooking = async (event) => {
     event.preventDefault();
     setError("");
+
+    if (!salon) {
+      setError("Salon information is unavailable.");
+      return;
+    }
 
     if (!/^[6-9]\d{9}$/.test(form.phone)) {
       setError("Please enter a valid 10-digit Indian mobile number.");
@@ -197,6 +250,7 @@ function App() {
       setError(
         "This time slot is not available. Please select another time."
       );
+
       await fetchAvailableSlots(form.date);
       return;
     }
@@ -204,20 +258,30 @@ function App() {
     try {
       setLoading(true);
 
-      const response = await fetch(`${API_URL}/api/bookings`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(form),
-      });
+      const response = await fetch(
+        `${API_URL}/api/salons/${encodeURIComponent(
+          salonSlug
+        )}/bookings`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(form),
+        }
+      );
 
       const data = await response.json();
+
+      if (data.code === "SUBSCRIPTION_REQUIRED") {
+        redirectToSubscription(salonSlug);
+        return;
+      }
 
       if (response.status === 409 && data.slotFull) {
         setError(
           data.message ||
-            "Sorry! This time slot is fully booked. Please select another date or time."
+            "This time slot is fully booked. Please select another time."
         );
 
         await fetchAvailableSlots(form.date);
@@ -258,12 +322,34 @@ function App() {
     });
   };
 
+  // LOADING SCREEN
+  if (profileLoading) {
+    return (
+      <main className="booking-success">
+        <h2>Loading Salon...</h2>
+        <p>Please wait while we load the salon details.</p>
+      </main>
+    );
+  }
+
+  // SALON NOT FOUND
+  if (salonError || !salon) {
+    return (
+      <main className="booking-success">
+        <h2>Salon Unavailable</h2>
+        <p>{salonError || "This salon could not be found."}</p>
+        <a className="primary-button" href="/">
+          Go to Home
+        </a>
+      </main>
+    );
+  }
+
   return (
     <>
-      {/* HEADER */}
       <header className="site-header">
         <a className="logo" href="#home">
-          THE BLUSH <span>ROOM.</span>
+          {salonName.toUpperCase()} <span>.</span>
         </a>
 
         <nav>
@@ -280,10 +366,11 @@ function App() {
       </header>
 
       <main>
-        {/* HERO SECTION */}
         <section className="hero" id="home">
           <div className="hero-content">
-            <p className="eyebrow">WELCOME TO THE BLUSH ROOM</p>
+            <p className="eyebrow">
+              WELCOME TO {salonName.toUpperCase()}
+            </p>
 
             <h1>
               Your Beauty,
@@ -292,8 +379,8 @@ function App() {
             </h1>
 
             <p>
-              Discover beauty, confidence and a little time just for yourself.
-              Your personal beauty experience starts here.
+              Discover beauty, confidence and a little time just
+              for yourself. Your personal beauty experience starts here.
             </p>
 
             <a className="primary-button" href="#services">
@@ -304,17 +391,16 @@ function App() {
           <div className="hero-image">
             <img
               src="/images/homepage.avif"
-              alt="The Blush Room beauty salon"
+              alt={`${salonName} beauty salon`}
             />
           </div>
         </section>
 
-        {/* ABOUT SECTION */}
         <section className="about-section" id="about">
           <div className="about-image">
             <img
               src="/images/salon interior.jpg"
-              alt="Beauty salon interior"
+              alt={`${salonName} interior`}
             />
           </div>
 
@@ -324,9 +410,9 @@ function App() {
             <h2>A little beauty, a lot of confidence.</h2>
 
             <p>
-              Welcome to The Blush Room, a place where beauty meets creativity.
-              We believe every person deserves to feel confident and
-              comfortable in their own style.
+              Welcome to {salonName}, a place where beauty meets
+              creativity. We believe everyone deserves to feel
+              confident and comfortable in their own style.
             </p>
 
             <p>
@@ -340,13 +426,10 @@ function App() {
           </div>
         </section>
 
-        {/* SERVICES SECTION */}
         <section className="services-section" id="services">
           <div className="section-heading">
             <p className="eyebrow">WHAT WE OFFER</p>
-
             <h2>Our Beauty Services</h2>
-
             <p>
               Find the right service for your next beauty experience.
             </p>
@@ -383,10 +466,11 @@ function App() {
                 </div>
 
                 <div className="service-info">
-                  <p className="service-category">{service.category}</p>
+                  <p className="service-category">
+                    {service.category}
+                  </p>
 
                   <h3>{service.name}</h3>
-
                   <p>{service.description}</p>
 
                   <span className="service-price">
@@ -417,15 +501,13 @@ function App() {
           )}
         </section>
 
-        {/* BOOKING SECTION */}
         <section className="booking-section" id="booking">
           <div className="section-heading">
             <p className="eyebrow">YOUR BEAUTY TIME</p>
-
             <h2>Book an Appointment</h2>
 
             <p>
-              Fill in your details to request an appointment.
+              Fill in your details to request an appointment at {salonName}.
             </p>
           </div>
 
@@ -434,9 +516,9 @@ function App() {
               <h3>Thank you, {form.name}!</h3>
 
               <p>
-                Your appointment request has been successfully submitted.
-                Your booking details have been saved.
-                The salon will contact you for confirmation.
+                Your appointment request at {salonName} has been
+                successfully submitted. Your booking details have
+                been saved. The salon will contact you for confirmation.
               </p>
 
               <button
@@ -455,6 +537,7 @@ function App() {
                 placeholder="Your Name"
                 value={form.name}
                 onChange={updateForm}
+                maxLength={80}
                 required
               />
 
@@ -464,7 +547,7 @@ function App() {
                 placeholder="Mobile Number"
                 value={form.phone}
                 onChange={updateForm}
-                maxLength="10"
+                maxLength={10}
                 required
               />
 
@@ -476,7 +559,7 @@ function App() {
               >
                 <option value="">Select a Service</option>
 
-                {services.map((service) => (
+                {defaultServices.map((service) => (
                   <option key={service.name} value={service.name}>
                     {service.name}
                   </option>
@@ -492,7 +575,6 @@ function App() {
                 required
               />
 
-              {/* AVAILABLE TIME SLOTS */}
               <div className="slot-selection">
                 <label htmlFor="appointment-time">
                   Select Appointment Time
@@ -511,9 +593,7 @@ function App() {
                 )}
 
                 {form.date && slotsError && (
-                  <p className="slot-error">
-                    {slotsError}
-                  </p>
+                  <p className="slot-error">{slotsError}</p>
                 )}
 
                 {form.date &&
@@ -574,18 +654,20 @@ function App() {
                 value={form.message}
                 onChange={updateForm}
                 rows="4"
+                maxLength={500}
               />
 
-              {/* ERROR MESSAGE */}
               {error && (
                 <div
                   className="booking-error"
                   role="alert"
                   aria-live="polite"
                 >
-                  <strong>Appointment slot unavailable</strong>
+                  <strong>Appointment issue</strong>
                   <p>{error}</p>
-                  <p>Please choose another date or time.</p>
+                  <p>
+                    Please choose another date or time if needed.
+                  </p>
                 </div>
               )}
 
@@ -606,15 +688,19 @@ function App() {
           )}
         </section>
 
-        {/* CONTACT SECTION */}
         <section className="contact-section" id="contact">
           <p className="eyebrow">COME SAY HELLO</p>
-
           <h2>Let's make time for you.</h2>
 
           <p>
             Have questions about our services? Get in touch with us.
           </p>
+
+          {salonAddress && (
+            <p className="salon-address">
+              <strong>Address:</strong> {salonAddress}
+            </p>
+          )}
 
           <div className="salon-hours">
             <h3>Opening Hours</h3>
@@ -628,18 +714,18 @@ function App() {
           </div>
 
           <div className="contact-actions">
-            {phoneConfigured && (
+            {salonPhone && (
               <>
                 <a
                   className="primary-button"
-                  href={`tel:+${SALON_PHONE}`}
+                  href={`tel:+${salonPhone}`}
                 >
                   Call Now
                 </a>
 
                 <a
                   className="primary-button"
-                  href={`https://wa.me/${SALON_PHONE}`}
+                  href={`https://wa.me/${salonPhone}`}
                   target="_blank"
                   rel="noreferrer"
                 >
@@ -655,27 +741,25 @@ function App() {
         </section>
       </main>
 
-      {/* FOOTER */}
       <footer className="site-footer">
         <a className="logo" href="#home">
-          THE BLUSH <span>ROOM.</span>
+          {salonName.toUpperCase()} <span>.</span>
         </a>
 
         <p>Your Beauty, Your Signature.</p>
 
         <p>
-          © {new Date().getFullYear()} The Blush Room. All rights reserved.
+          © {new Date().getFullYear()} {salonName}. All rights reserved.
         </p>
       </footer>
 
-      {/* FLOATING WHATSAPP BUTTON */}
-      {phoneConfigured && (
+      {salonPhone && (
         <a
           className="floating-contact"
-          href={`https://wa.me/${SALON_PHONE}`}
+          href={`https://wa.me/${salonPhone}`}
           target="_blank"
           rel="noreferrer"
-          aria-label="WhatsApp contact"
+          aria-label={`WhatsApp ${salonName}`}
         >
           WhatsApp
         </a>
