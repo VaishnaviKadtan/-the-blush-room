@@ -12,51 +12,39 @@ function SubscriptionPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    let isMounted = true;
+  async function fetchPlans() {
+    try {
+      setLoading(true);
+      setError("");
 
-    async function fetchPlans() {
-      try {
-        setLoading(true);
-        setError("");
+      const response = await fetch(
+        `${API_URL}/api/subscriptions/plans`
+      );
 
-        const response = await fetch(
-          `${API_URL}/api/subscriptions/plans`
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(
+          data.message || "Unable to load subscription plans."
         );
-
-        const data = await response.json();
-
-        if (!response.ok || !data.success) {
-          throw new Error(
-            data.message || "Unable to load subscription plans."
-          );
-        }
-
-        if (isMounted) {
-          setPlans(
-            Array.isArray(data.plans)
-              ? data.plans.filter((plan) => plan.enabled === true)
-              : []
-          );
-        }
-      } catch (err) {
-        if (isMounted) {
-          setError(
-            err.message || "Unable to connect to server."
-          );
-        }
-      } finally {
-        if (isMounted) {
-          setLoading(false);
-        }
       }
+
+      setPlans(
+        Array.isArray(data.plans)
+          ? data.plans.filter((plan) => plan.enabled === true)
+          : []
+      );
+    } catch (err) {
+      setError(
+        err.message || "Unable to connect to server."
+      );
+    } finally {
+      setLoading(false);
     }
+  }
 
+  useEffect(() => {
     fetchPlans();
-
-    return () => {
-      isMounted = false;
-    };
   }, []);
 
   return (
@@ -79,14 +67,24 @@ function SubscriptionPage() {
         </p>
 
         {loading && (
-          <p style={subscriptionStyles.info}>
-            Loading subscription plans...
-          </p>
+          <div style={subscriptionStyles.notice}>
+            <p style={subscriptionStyles.info}>
+              Loading subscription plans...
+            </p>
+          </div>
         )}
 
-        {error && (
+        {!loading && error && (
           <div style={subscriptionStyles.error} role="alert">
-            {error}
+            <p>{error}</p>
+
+            <button
+              type="button"
+              onClick={fetchPlans}
+              style={subscriptionStyles.retryButton}
+            >
+              Try Again
+            </button>
           </div>
         )}
 
@@ -106,7 +104,7 @@ function SubscriptionPage() {
           <div style={subscriptionStyles.grid}>
             {plans.map((plan) => (
               <div
-                key={plan.id}
+                key={plan.id || plan._id}
                 style={subscriptionStyles.card}
               >
                 <h2>{plan.name}</h2>
@@ -142,11 +140,14 @@ const subscriptionStyles = {
     fontFamily: "Arial, sans-serif",
     boxSizing: "border-box",
   },
+
   container: {
     maxWidth: "900px",
+    width: "100%",
     margin: "0 auto",
     textAlign: "center",
   },
+
   backLink: {
     display: "inline-block",
     marginBottom: "25px",
@@ -154,16 +155,19 @@ const subscriptionStyles = {
     textDecoration: "none",
     fontWeight: "bold",
   },
+
   heading: {
     color: "#74334f",
-    fontSize: "32px",
+    fontSize: "clamp(25px, 5vw, 32px)",
     marginBottom: "12px",
   },
+
   subtitle: {
     color: "#666",
     lineHeight: 1.6,
     marginBottom: "35px",
   },
+
   notice: {
     background: "#ffffff",
     border: "1px solid #ead3dd",
@@ -172,21 +176,35 @@ const subscriptionStyles = {
     color: "#74334f",
     lineHeight: 1.7,
   },
+
   info: {
     color: "#666",
     lineHeight: 1.6,
   },
+
   error: {
-    padding: "15px",
+    padding: "20px",
     background: "#ffe9e9",
     color: "#a12626",
     borderRadius: "8px",
   },
+
+  retryButton: {
+    padding: "11px 24px",
+    background: "#a33d68",
+    color: "#fff",
+    border: "none",
+    borderRadius: "7px",
+    cursor: "pointer",
+    fontWeight: "bold",
+  },
+
   grid: {
     display: "grid",
     gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
     gap: "20px",
   },
+
   card: {
     background: "#fff",
     border: "1px solid #ead3dd",
