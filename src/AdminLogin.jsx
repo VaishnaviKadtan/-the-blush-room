@@ -15,6 +15,7 @@ function AdminLogin() {
 
   const handleLogin = async (e) => {
     e.preventDefault();
+
     setError("");
     setLoading(true);
 
@@ -51,6 +52,7 @@ function AdminLogin() {
       }
 
       sessionStorage.setItem("adminToken", data.token);
+
       sessionStorage.setItem(
         "adminInfo",
         JSON.stringify(data.admin)
@@ -65,34 +67,66 @@ function AdminLogin() {
   };
 
   return (
-    <div className="admin-login-container">
-      <form onSubmit={handleLogin} className="admin-login-form">
-        <h2>Admin Login</h2>
+    <div className="admin-login-page">
+      <div className="admin-login-card">
 
-        {error && <p className="error-message">{error}</p>}
+        <p className="admin-login-brand">
+          THE BLUSH ROOM
+        </p>
 
-        <label>Email</label>
-        <input
-          type="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          placeholder="Enter your email"
-          required
-        />
+        <h1>Welcome Back</h1>
 
-        <label>Password</label>
-        <input
-          type="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          placeholder="Enter your password"
-          required
-        />
+        <p className="admin-login-subtitle">
+          Sign in to manage your salon
+        </p>
 
-        <button type="submit" disabled={loading}>
-          {loading ? "Logging in..." : "Login"}
-        </button>
-      </form>
+        <form onSubmit={handleLogin}>
+
+          {error && (
+            <p className="admin-login-error">
+              {error}
+            </p>
+          )}
+
+          <label htmlFor="admin-email">
+            Email Address
+          </label>
+
+          <input
+            id="admin-email"
+            type="email"
+            placeholder="Enter your email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            autoComplete="username"
+            required
+          />
+
+          <label htmlFor="admin-password">
+            Password
+          </label>
+
+          <input
+            id="admin-password"
+            type="password"
+            placeholder="Enter your password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoComplete="current-password"
+            required
+          />
+
+          <button type="submit" disabled={loading}>
+            {loading ? "Logging in..." : "LOGIN"}
+          </button>
+
+        </form>
+
+        <p className="admin-login-footer">
+          THE BLUSH ROOM · Salon Management
+        </p>
+
+      </div>
     </div>
   );
 }
